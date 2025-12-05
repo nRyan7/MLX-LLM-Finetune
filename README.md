@@ -2,7 +2,7 @@
 
 [![MLX](https://img.shields.io/badge/MLX-Apple_Silicon-black?logo=apple&style=for-the-badge)](https://github.com/ml-explore/mlx)
 [![Model](https://img.shields.io/badge/Model-Qwen_2.5-blue?style=for-the-badge)](https://huggingface.co/Qwen)
-[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)]()
+[![License](https://img.shields.io/badge/License-Non--Commercial-red?style=for-the-badge)]()
 
 [English](#english) | [日本語](#japanese)
 
@@ -137,6 +137,29 @@ python step1_split_qa_data.py
 ```bash
 python test_chat_gateway.py
 ```
+
+---
+
+## 📜 License & Copyright / ライセンスと著作権
+
+**Copyright (c) 2025 Ryan**
+
+### 🇬🇧 English
+This project is open-sourced for **educational and learning purposes only**.
+
+*   ✅ **Allowed**: Personal study, research, and non-commercial usage.
+*   🚫 **Prohibited**: Any form of commercial use without explicit permission.
+
+For commercial inquiries, please contact: **ranrinhk@gmail.com**
+
+### 🇯🇵 日本語
+本プロジェクトは**学習および教育目的**でのみ公開されています。
+
+*   ✅ **許可**: 個人の学習、研究、非商用利用。
+*   🚫 **禁止**: 許可のない商用利用は固く禁じられています。
+
+商用利用に関するお問い合わせは、下記までご連絡ください：
+📧 **ranrinhk@gmail.com**
 
 ---
 Happy Fine-tuning! 🚀
