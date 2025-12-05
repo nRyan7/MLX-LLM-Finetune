@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+
+# MLX & Data
+mlx_data_text/
+mlx_data_qa/
+*.npz
+*.safetensors
+adapter_file/
+
+# IDE
+.idea/
+.vscode/
+.DS_Store
+
+# Logs
+*.log
