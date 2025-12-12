@@ -1,9 +1,9 @@
 """
-Step 1: 原始文本数据划分 (Split Raw Text Data)
-
-功能说明：
-此脚本用于读取原始的 JSONL 数据文件 (纯文本格式)，并将其划分为训练集和验证集。
-适用于第一阶段知识注入 (Knowledge Injection) 的数据准备。
+脚本名称: step1_split_text_data.py
+功能说明: 
+这是一个数据集切分工具（适用于纯文本数据）。
+它读取原始的 JSONL 语料文件，进行随机打乱，并按照指定的比例 (如 9:1) 划分为训练集 (train.jsonl) 和验证集 (valid.jsonl)。
+生成的数据集可直接被 MLX 框架加载用于 Text Completion 任务训练。
 """
 import json
 import os
@@ -11,7 +11,7 @@ import random
 
 # --- 配置参数 ---
 INPUT_FILE = '/Volumes/SSD/TrainingData/自然语言模型/xlm-data/v2-data.jsonl'
-OUTPUT_DIR = './mlx_data_text'
+OUTPUT_DIR = '../mlx_data_text'
 TRAIN_RATIO = 0.9  # 90% 训练，10% 验证
 
 def process_corpus_for_mlx(input_file, output_dir):

@@ -1,9 +1,9 @@
 """
-Tools: 合并适配器 (Merge Adapters)
-
-功能说明：
-此脚本是一个可选工具，用于将训练好的 LoRA 适配器权重合并回基础模型。
-注意：在 MLX 中通常是在加载时动态合并，此脚本可能用于创建新的权重文件或合并多阶段训练的 adapter。
+脚本名称: tools_merge_adapters.py
+功能说明: 
+这是一个 Adapter 权重合并工具。
+它允许将两个不同的 LoRA Adapter 按指定权重 (alpha) 进行线性插值合并。
+可用于模型融合实验，例如混合“知识能力”和“对话能力”的权重。
 """
 import mlx.core as mx
 import numpy as np
@@ -40,4 +40,9 @@ def merge_adapters(file1, file2, output_file, alpha=0.5):
     print("Done.")
 
 if __name__ == "__main__":
-    merge_adapters("adapters_32b.npz", "adapters_32b_v2.npz", "adapters_32b_merged.npz")
+    merge_adapters(
+        "../adapter_file/adapters_32b.npz", 
+        "../adapters_32b_qa_20251208_153848_step_16000.npz", 
+        "../Dialogue (80%) vs Knowledge (20%)_32b_test_merged.npz",
+        alpha=0.8  # Give more weight to Dialogue (80%) vs Knowledge (20%)
+    )

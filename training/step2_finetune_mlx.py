@@ -1,27 +1,24 @@
 """
-Step 2: MLX 微调核心脚本 (Core MLX Finetuning Script)
-
-功能说明：
-这是基于 Apple MLX 框架的 LoRA 微调主程序。
-它被各个 Shell 脚本 (run_*.sh) 调用来执行实际的训练任务。
-支持功能：
-1. 加载 4-bit 量化的 Qwen 模型。
-2. 应用 LoRA (Low-Rank Adaptation) 适配器。
-3. 加载自定义格式的数据集 (Text 或 Chat)。
-4. 执行训练循环，记录 Loss，并定期保存适配器权重。
+脚本名称: step2_finetune_mlx.py
+功能说明: 
+这是基于 MLX 框架的核心微调脚本。
+它负责加载 4-bit 量化的基础模型 (Base Model)，初始化 LoRA (Low-Rank Adaptation) 适配器，读取训练数据，并执行完整的训练循环。
+支持定期保存 checkpoint、梯度累积、内存优化等功能，最终生成微调后的 Adapter 权重文件。
 """
 import argparse
 import sys
+import os
+from tqdm import tqdm
 import mlx.optimizers as optim
 import mlx.nn as nn
 import mlx.core as mx
 from mlx_lm import load
 from mlx_lm.lora import linear_to_lora_layers, load_dataset, TrainingArgs
-from mlx.utils import tree_flatten
+from mlx.utils import tree_flatten, tree_map
 
 # 默认配置
-DEFAULT_MODEL = "Qwen/Qwen2.5-14B-Instruct"
-DEFAULT_DATA = "./mlx_data_text"
+DEFAULT_MODEL = "google/gemma-2-27b-it"
+DEFAULT_DATA = "../mlx_data_gemma"
 DEFAULT_ADAPTER_FILE = "adapters.npz"
 
 def build_parser():
@@ -39,15 +36,36 @@ def build_parser():
     parser.add_argument("--adapter-file", type=str, default=DEFAULT_ADAPTER_FILE, help="Save adapter weights to this file")
     parser.add_argument("--max-seq-length", type=int, default=2048, help="Maximum sequence length")
     parser.add_argument("--resume-adapter", type=str, default=None, help="Path to existing adapter weights to resume from")
+    parser.add_argument("--grad-clip", type=float, default=1.0, help="Gradient clipping norm (default: 1.0)")
     parser.add_argument("--seed", type=int, default=0, help="Random seed")
     return parser
 
-def save_adapters(model, filename):
-    print(f"Saving adapters to {filename}")
-    # Only save trainable parameters (adapters)
-    # tree_flatten returns list of (key, value) tuples
+def save_adapters(model, base_filename, step=None, pbar=None):
+    # 1. NaN Check
     trainable_params = tree_flatten(model.trainable_parameters())
-    # Convert to dict for savez
+    for k, v in trainable_params:
+        if mx.isnan(v).any():
+            msg = f"FATAL: NaN detected in layer {k} during save attempt!"
+            if pbar:
+                pbar.write(msg)
+            else:
+                print(msg)
+            raise ValueError(msg)
+
+    # 2. Determine Filename (Versioned)
+    if step is not None:
+        root, ext = os.path.splitext(base_filename)
+        filename = f"{root}_step_{step}{ext}"
+    else:
+        filename = base_filename
+
+    # 3. Log
+    if pbar:
+        pbar.write(f"Saving adapters to {filename}")
+    else:
+        tqdm.write(f"Saving adapters to {filename}")
+    
+    # 4. Save
     mx.savez(filename, **dict(trainable_params))
 
 
@@ -215,6 +233,9 @@ def main():
     # Get pad token
     pad_token = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
     
+    # Progress bar
+    pbar = tqdm(total=steps, desc="Training", ncols=100)
+
     for i in range(steps):
         # Sample batch
         idx = np.random.randint(0, len(train_set), batch_size)
@@ -247,12 +268,22 @@ def main():
             mask = mx.stack(batch_masks)
             
         loss, grads = loss_and_grad_fn(model, batch, mask)
+        
+        # Gradient Clipping
+        if args.grad_clip > 0:
+            # Flatten gradients to compute norm
+            grad_flattened = [v.flatten() for _, v in tree_flatten(grads)]
+            grad_concatenated = mx.concatenate(grad_flattened)
+            norm = mx.linalg.norm(grad_concatenated)
+            
+            if norm > args.grad_clip:
+                scale = args.grad_clip / (norm + 1e-6)
+                grads = tree_map(lambda x: x * scale, grads)
+
         optimizer.update(model, grads)
         mx.eval(model.parameters(), optimizer.state)
         
         losses.append(loss.item())
-        
-        print(f"Step {i+1}, Batch Shape: {batch.shape}, Loss: {loss.item():.4f}")
         
         # Explicitly delete variables to free graph
         del loss, grads, batch
@@ -265,14 +296,29 @@ def main():
             import gc
             gc.collect()
         
+        # Update progress bar
+        pbar.set_postfix({"loss": f"{np.mean(losses[-10:]):.4f}"})
+        pbar.update(1)
+
         if (i + 1) % args.steps_per_report == 0:
-            print(f"Step {i + 1}: Loss {np.mean(losses[-args.steps_per_report:]):.4f}")
+            # log to tqdm to avoid messing up the bar
+            # tqdm.write(f"Step {i + 1}: Loss {np.mean(losses[-args.steps_per_report:]):.4f}")
+            pass
             
         if (i + 1) % args.steps_per_save == 0:
-            save_adapters(model, args.adapter_file)
+            try:
+                save_adapters(model, args.adapter_file, step=i+1, pbar=pbar)
+            except ValueError:
+                pbar.write("Training halted due to NaN detection.")
+                break
 
+    pbar.close()
     print(f"--- Training Complete ---")
-    save_adapters(model, args.adapter_file)
+    print(f"--- Training Complete ---")
+    try:
+        save_adapters(model, args.adapter_file, step=steps, pbar=None)
+    except ValueError:
+        print("Final save failed due to NaN.")
 
 if __name__ == "__main__":
     main()

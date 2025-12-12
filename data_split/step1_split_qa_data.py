@@ -1,9 +1,9 @@
 """
-Step 1 (QA): 问答数据划分 (Split QA Data)
-
-功能说明：
-此脚本用于将清洗后的问答数据 (SFT Data) 划分为训练集和验证集。
-适用于第二阶段对话微调 (Dialogue Fine-tuning) 的数据准备。
+脚本名称: step1_split_qa_data.py
+功能说明: 
+这是一个数据集切分工具（适用于问答/对话数据）。
+它读取清洗好的 SFT (Supervised Fine-Tuning) 问答数据，随机打乱后划分为训练集和验证集。
+这些数据将用于第二阶段的对话微调，使模型具备指令跟随和特定人设的对话能力。
 """
 import json
 import random
@@ -34,5 +34,5 @@ def split_dataset(input_file, output_dir, train_ratio=0.95):
 
 if __name__ == "__main__":
     # Ensure input file path is correct as per user's environment in previous steps
-    split_dataset('/Volumes/SSD/TrainingData/自然语言模型/xlm-data/sft_dataset_final_clean.jsonl', 
-    'mlx_data_qa')
+    split_dataset('/Users/ryan/DevLab/文本清洗python/chat_data/train_finalGemma_27b_data.jsonl', 
+    '../mlx_data_gemma')
